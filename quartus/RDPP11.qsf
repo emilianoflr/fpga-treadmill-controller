@@ -1,0 +1,22 @@
+# Minimal release copy of the original DE0-CV project assignments.
+# Device and pin locations are preserved. Quartus compilation is pending.
+set_global_assignment -name FAMILY "Cyclone V"
+set_global_assignment -name DEVICE 5CEBA4F23C7
+set_global_assignment -name TOP_LEVEL_ENTITY RDPP11
+set_global_assignment -name BOARD "DE0-CV Development Board"
+set_global_assignment -name VHDL_FILE ../rtl/clk_1Hz.vhd
+set_global_assignment -name VHDL_FILE ../rtl/petri.vhd
+set_global_assignment -name BDF_FILE RDPP11.bdf
+
+set_location_assignment PIN_M7 -to Modo
+set_location_assignment PIN_U13 -to Sensor
+set_location_assignment PIN_M9 -to Clock50
+set_location_assignment PIN_AA2 -to Cinta0
+set_location_assignment PIN_AA1 -to Cinta1
+set_location_assignment PIN_Y3 -to Pendiente0
+set_location_assignment PIN_N2 -to Pendiente1
+set_location_assignment PIN_U7 -to Alta
+set_location_assignment PIN_L1 -to clock
+set_location_assignment PIN_M6 -to INICIO
+set_location_assignment PIN_W9 -to Reset
+set_location_assignment PIN_L2 -to Led_INICIO

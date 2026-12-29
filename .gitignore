@@ -1,0 +1,10 @@
+# Local simulation and Quartus build products
+work-obj*.cf
+*.vcd
+*.ghw
+quartus/db/
+quartus/incremental_db/
+quartus/output_files/
+quartus/*.qws
+quartus/*.rpt
+quartus/*.summary

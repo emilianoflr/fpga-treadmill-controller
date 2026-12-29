@@ -1,0 +1,1945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="FPGA Treadmill Controller — Petri Net–Based Digital Control System. Illustrative local route walkthrough; GHDL functional testbench passed.">
+  <title>FPGA Treadmill Controller — Petri Net–Based Digital Control System</title>
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* Page and surfaces: deep navy to charcoal blue identity */
+      --background: #0d1a2b;
+      --surface-container-low: #112136;
+      --surface-container: #162b40;
+      --surface-container-high: #1d3650;
+
+      /* Text */
+      --on-surface: #eef5fa;
+      --on-surface-variant: #a6bdd1;
+
+      /* Borders */
+      --outline: #3c5d7d;
+      --outline-variant: #25405c;
+
+      /* Accents: cyan signal paths & restrained amber transitions */
+      --primary: #41dce9;
+      --on-primary: #071923;
+      --primary-container: #123c4c;
+      --on-primary-container: #bdf6fb;
+      --secondary: #6886a3;
+      --tertiary: #ffbf70;
+      --on-tertiary: #1f1304;
+      --error: #f87171;
+      --on-error: #1f0707;
+
+      /* Data series */
+      --data-1: #41dce9;
+      --data-2: #ffbf70;
+      --data-3: #6ee7b7;
+      --data-4: #f87171;
+      --data-context: #557696;
+
+      /* Fonts */
+      --font-headline: 'Instrument Sans', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.5rem;
+      --rounded-lg: 0.75rem;
+      --rounded-full: 9999px;
+
+      /* Style effects */
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-gradient: linear-gradient(180deg, #193148 0%, #122336 100%);
+      --hero-wash: radial-gradient(circle at 86% 14%, rgba(65, 220, 233, 0.11), transparent 46%);
+      --heading-tracking: -0.025em;
+      --label-tracking: 0.06em;
+      --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+      --amber-tint: color-mix(in srgb, var(--tertiary) 14%, transparent);
+      --positive-tint: color-mix(in srgb, var(--positive) 13%, transparent);
+      --error-tint: color-mix(in srgb, var(--error) 14%, transparent);
+      --cyan-border: color-mix(in srgb, var(--primary) 42%, transparent);
+      --amber-border: color-mix(in srgb, var(--tertiary) 42%, transparent);
+      --positive-border: color-mix(in srgb, var(--positive) 40%, transparent);
+      --error-border: color-mix(in srgb, var(--error) 45%, transparent);
+      --led-cyan-glow: 0 0 14px color-mix(in srgb, var(--primary) 55%, transparent);
+      --led-amber-glow: 0 0 14px color-mix(in srgb, var(--tertiary) 55%, transparent);
+
+      /* Shared tokens */
+      --positive: #6ee7b7;
+      --warning: #ffbf70;
+      --focus: #41dce9;
+
+      /* Type scale (Narrative) */
+      --display-size: clamp(2.25rem, 1.4rem + 3vw, 3.625rem);
+      --headline-size: clamp(1.625rem, 1.2rem + 1.6vw, 2.25rem);
+      --subhead-size: clamp(1.15rem, 1.05rem + 0.45vw, 1.375rem);
+      --body-size: clamp(1rem, 0.96rem + 0.2vw, 1.1rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 5.5rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Main container */
+    .page-shell {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      display: grid;
+      gap: var(--space-2xl);
+    }
+    .page-shell * { min-width: 0; }
+
+    /* Typography helpers */
+    h1, h2, h3, h4 {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+      margin: 0;
+    }
+    p {
+      margin: 0;
+      color: var(--on-surface-variant);
+      max-width: 68ch;
+    }
+    strong { color: var(--on-surface); font-weight: 600; }
+    code {
+      font-family: var(--font-label);
+      font-size: 0.9em;
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--space-xs);
+      padding: 0.1em 0.35em;
+      color: var(--primary);
+    }
+
+    .data-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+
+    /* Hero section */
+    .hero-band {
+      background-color: var(--surface-container-low);
+      background-image: var(--hero-wash);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-xl);
+      display: grid;
+      gap: var(--space-lg);
+    }
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--hairline);
+      padding-bottom: var(--space-md);
+    }
+    .hero-kicker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--primary);
+    }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      background: var(--positive-tint);
+      color: var(--positive);
+      border: 1px solid var(--positive-border);
+      border-radius: var(--rounded);
+      padding: var(--space-xs) var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: 0.03em;
+    }
+    .status-chip.amber {
+      background: var(--amber-tint);
+      color: var(--tertiary);
+      border-color: var(--amber-border);
+    }
+    .status-chip.cyan {
+      background: var(--cyan-tint);
+      color: var(--primary);
+      border-color: var(--cyan-border);
+    }
+    .status-chip.error {
+      background: var(--error-tint);
+      color: var(--error);
+      border-color: var(--error-border);
+    }
+    .hero-title {
+      font-size: var(--display-size);
+      line-height: 1.08;
+      max-width: 22ch;
+    }
+    .hero-subtitle {
+      color: var(--primary);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+    }
+    .hero-lede {
+      font-size: var(--subhead-size);
+      line-height: 1.5;
+      color: var(--on-surface-variant);
+      max-width: 64ch;
+    }
+
+    /* Metric strip */
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .metric-tile {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .metric-value {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+      line-height: 1.15;
+    }
+    .metric-note {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--primary);
+    }
+    .metric-note.amber { color: var(--tertiary); }
+    .metric-note.positive { color: var(--positive); }
+
+    /* Section structure */
+    .narrative-section {
+      display: grid;
+      gap: var(--space-lg);
+    }
+    .section-header {
+      display: grid;
+      gap: var(--space-sm);
+      border-left: 3px solid var(--primary);
+      padding-left: var(--space-md);
+    }
+    .section-title {
+      font-size: var(--headline-size);
+      line-height: 1.15;
+    }
+
+    /* Panels */
+    .panel {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .well {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+
+    /* Two-column layouts */
+    .split-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-lg);
+    }
+    .explorer-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    /* Architecture pipeline SVG container */
+    .diagram-frame {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      overflow: hidden;
+    }
+    .diagram-frame svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* Interactive controls */
+    .control-group {
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .segmented-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+    .btn {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--hairline-strong);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out),
+                  box-shadow var(--dur-micro) var(--ease-out),
+                  transform var(--dur-micro) var(--ease-out);
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--surface-container-high);
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    .btn.primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .btn.primary:hover:not(:disabled) {
+      background: var(--on-primary-container);
+      box-shadow: none;
+    }
+    .btn.active-mode {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+    .btn.amber-active {
+      background: var(--amber-tint);
+      color: var(--tertiary);
+      box-shadow: inset 0 0 0 1px var(--tertiary);
+    }
+    .btn.danger-active {
+      background: var(--error-tint);
+      color: var(--error);
+      box-shadow: inset 0 0 0 1px var(--error);
+    }
+
+    /* LED Hardware Simulator Bank */
+    .led-bank {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .led-pair-box {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .led-pair-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-sm);
+    }
+    .led-row {
+      display: flex;
+      gap: var(--space-md);
+      align-items: center;
+    }
+    .led-indicator {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+    .led-bulb {
+      width: 16px;
+      height: 16px;
+      border-radius: var(--rounded-full);
+      background: var(--surface-container-high);
+      border: var(--hairline-strong);
+      transition: background-color var(--dur-short) var(--ease-in-out),
+                  box-shadow var(--dur-short) var(--ease-in-out);
+    }
+    .led-bulb.on-cyan {
+      background: var(--primary);
+      border-color: var(--on-primary-container);
+      box-shadow: var(--led-cyan-glow);
+    }
+    .led-bulb.on-amber {
+      background: var(--tertiary);
+      border-color: var(--on-surface);
+      box-shadow: var(--led-amber-glow);
+    }
+
+    /* Route progress timeline */
+    .route-steps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      align-items: center;
+    }
+    .route-node {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      background: var(--background);
+      border: var(--hairline);
+      color: var(--on-surface-variant);
+      transition: background-color var(--dur-short) var(--ease-out),
+                  color var(--dur-short) var(--ease-out),
+                  box-shadow var(--dur-short) var(--ease-out);
+    }
+    .route-node.current {
+      background: var(--primary-container);
+      color: var(--primary);
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+    .route-node.visited {
+      color: var(--on-surface);
+      border-color: var(--outline);
+    }
+    .route-arrow {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--tertiary);
+    }
+
+    /* Tick counter bar */
+    .tick-bar-track {
+      height: 10px;
+      background: var(--surface-container-high);
+      border-radius: var(--rounded-full);
+      overflow: hidden;
+      border: var(--hairline);
+    }
+    .tick-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--tertiary);
+      transition: width var(--dur-micro) linear;
+    }
+
+    /* Interactive SVG styles */
+    .petri-svg-wrap {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-sm);
+      min-height: 460px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .petri-svg-wrap svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .place-node { cursor: pointer; }
+    .place-circle {
+      fill: var(--surface-container);
+      stroke: var(--outline);
+      stroke-width: 2;
+      transition: fill var(--dur-short) var(--ease-out),
+                  stroke var(--dur-short) var(--ease-out);
+    }
+    .place-node:hover .place-circle,
+    .place-node:focus-visible .place-circle {
+      stroke: var(--primary);
+      fill: var(--surface-container-high);
+    }
+    .place-node.is-route .place-circle {
+      stroke: var(--primary);
+      stroke-width: 2.2;
+    }
+    .place-node.is-active .place-circle {
+      fill: var(--primary-container);
+      stroke: var(--primary);
+      stroke-width: 3;
+    }
+    .place-node.is-paused .place-circle {
+      fill: var(--error-tint);
+      stroke: var(--error);
+      stroke-width: 3;
+    }
+    .place-token {
+      fill: var(--primary);
+      opacity: 0;
+      transition: opacity var(--dur-short) var(--ease-out);
+    }
+    .place-node.is-active .place-token { opacity: 1; }
+    .place-node.is-paused .place-token {
+      fill: var(--error);
+      opacity: 1;
+    }
+
+    .trans-bar {
+      stroke: var(--secondary);
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      cursor: pointer;
+      transition: stroke var(--dur-short) var(--ease-out);
+    }
+    .trans-bar.is-auto {
+      stroke: var(--tertiary);
+      stroke-width: 4.5;
+    }
+    .trans-bar.is-fired {
+      stroke: var(--primary);
+      stroke-width: 5.5;
+    }
+    .arc-line {
+      fill: none;
+      stroke: var(--data-context);
+      stroke-width: 1.5;
+      opacity: 0.65;
+    }
+    .arc-line.is-route {
+      stroke: var(--primary);
+      stroke-width: 2.4;
+      opacity: 0.95;
+    }
+    .arc-line.is-auto-amber {
+      stroke: var(--tertiary);
+      stroke-width: 2.4;
+      opacity: 0.95;
+    }
+    .arc-line.is-fired {
+      stroke: var(--positive);
+      stroke-width: 3.2;
+      opacity: 1;
+    }
+
+    /* Reference table & filters */
+    .filter-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+      align-items: end;
+      justify-content: space-between;
+    }
+    .input-field-wrap {
+      display: grid;
+      gap: var(--space-xs);
+      min-width: min(260px, 100%);
+    }
+    .text-input {
+      min-height: 44px;
+      background: var(--background);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      padding: var(--space-sm) var(--space-md);
+    }
+    .table-scroll {
+      overflow-x: auto;
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      background: var(--background);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9375rem;
+    }
+    th, td {
+      text-align: left;
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--hairline);
+      vertical-align: top;
+    }
+    th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      background: var(--surface-container-low);
+    }
+    td.mono {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-variant-numeric: tabular-nums;
+      color: var(--primary);
+      white-space: nowrap;
+    }
+    td.eq {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--tertiary);
+    }
+
+    /* Container query adaptation for telemetry card */
+    .telemetry-wrap { container-type: inline-size; }
+    @container (max-width: 390px) {
+      .led-bank { grid-template-columns: 1fr; }
+    }
+
+    /* Evidence boundary cards */
+    .boundary-list {
+      margin: 0;
+      padding-left: var(--space-lg);
+      display: grid;
+      gap: var(--space-sm);
+      color: var(--on-surface-variant);
+    }
+
+    /* Details progressive disclosure */
+    details.panel-disclosure {
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+    }
+    details.panel-disclosure summary {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--primary);
+      cursor: pointer;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    details.panel-disclosure[open] summary {
+      margin-bottom: var(--space-md);
+      border-bottom: var(--hairline);
+      padding-bottom: var(--space-sm);
+    }
+
+    /* Footer */
+    .footer-note {
+      border-top: var(--hairline);
+      padding-top: var(--space-lg);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--space-md);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    /* Mobile breakpoint */
+    @media (max-width: 920px) {
+      .explorer-layout { grid-template-columns: 1fr; }
+      .split-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .page-shell {
+        padding: var(--space-md) var(--space-sm) var(--space-2xl);
+        gap: var(--space-xl);
+      }
+      .hero-band, .panel { padding: var(--space-md); }
+      .led-bank { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-shell">
+    <!-- Hero & Scope Framing -->
+    <header class="hero-band">
+      <div class="hero-top">
+        <span class="hero-kicker">Academic FPGA Control Prototype · Terasic DE0-CV</span>
+        <span class="status-chip">GHDL 6.1.0 RTL Testbench Passed</span>
+      </div>
+
+      <h1 class="hero-title">FPGA Treadmill Controller</h1>
+      <p class="hero-subtitle">Petri Net–Based Digital Control System</p>
+      <p class="hero-lede">
+        A 24-place (<code>Q0</code>–<code>Q23</code>), 61-transition (<code>T0</code>–<code>T60</code> / <code>Tr0</code>–<code>Tr60</code> in VHDL) controller encoding 4 speed levels (<code>C1:C0</code>) and 4 incline levels (<code>P1:P0</code>) onto FPGA LED indicators. Selected functional scenarios passed a GHDL 6.1.0 testbench; no motor or incline actuator was driven.
+      </p>
+
+      <div class="metric-grid" aria-label="Core prototype specifications">
+        <article class="metric-tile">
+          <span class="data-label">Network Places</span>
+          <span class="metric-value">24 (Q0–Q23)</span>
+          <span class="metric-note">16 motion states · 8 control states</span>
+        </article>
+        <article class="metric-tile">
+          <span class="data-label">Transitions</span>
+          <span class="metric-value">61 (Tr0–Tr60)</span>
+          <span class="metric-note amber">48 manual · 5 auto timed · 8 control</span>
+        </article>
+        <article class="metric-tile">
+          <span class="data-label">Encoded Outputs</span>
+          <span class="metric-value">C1:C0 / P1:P0</span>
+          <span class="metric-note">Board LEDs represent speed &amp; incline</span>
+        </article>
+        <article class="metric-tile">
+          <span class="data-label">RTL Verification</span>
+          <span class="metric-value">GHDL 6.1.0</span>
+          <span class="metric-note positive">10+15+10+5 &amp; 15+10 reduced ticks</span>
+        </article>
+      </div>
+    </header>
+
+    <!-- Section 1: Concept-to-LED Architecture & Evidence Boundary -->
+    <section class="narrative-section" aria-labelledby="sec-arch-heading">
+      <div class="section-header">
+        <span class="data-label">01 · System Pipeline &amp; Verification Scope</span>
+        <h2 class="section-title" id="sec-arch-heading">Signal Flow from User Controls to Board LEDs</h2>
+        <p>
+          The controller decouples mode selection, intensity selection, and exercise safety from the 4×4 speed-by-incline lattice. In both VHDL simulation and physical demonstration, outputs encode state pairs onto indicator LEDs rather than actuating physical treadmill hardware.
+        </p>
+      </div>
+
+      <div class="diagram-frame">
+        <svg viewBox="0 0 960 215" role="img" aria-label="Concept-to-LED 4-stage architecture schematic: Inputs to Petri Net Core to Encoded Outputs to Terasic DE0-CV LEDs">
+          <defs>
+            <marker id="arch-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--primary)"></path>
+            </marker>
+            <marker id="arch-arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--tertiary)"></path>
+            </marker>
+          </defs>
+
+          <!-- Stage 1: Inputs -->
+          <rect x="16" y="24" width="200" height="164" rx="10" fill="var(--surface-container)" stroke="var(--outline)"></rect>
+          <text x="32" y="50" fill="var(--primary)" font-family="var(--font-label)" font-size="11" letter-spacing="1">1. BOARD CONTROL INPUTS</text>
+          <text x="32" y="78" fill="var(--on-surface)" font-family="var(--font-label)" font-size="12">Mode: Manual / Auto</text>
+          <text x="32" y="100" fill="var(--on-surface)" font-family="var(--font-label)" font-size="12">Intensity: Baja / Alta</text>
+          <text x="32" y="122" fill="var(--on-surface)" font-family="var(--font-label)" font-size="12">Start / Finish: I</text>
+          <text x="32" y="144" fill="var(--tertiary)" font-family="var(--font-label)" font-size="12">Presence input: S (switch)</text>
+          <text x="32" y="166" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="12">Manual Steps: V±, P±</text>
+
+          <!-- Connector 1->2 -->
+          <line x1="216" y1="106" x2="254" y2="106" stroke="var(--primary)" stroke-width="2" marker-end="url(#arch-arrow-cyan)"></line>
+
+          <!-- Stage 2: Petri Net Core -->
+          <rect x="258" y="24" width="232" height="164" rx="10" fill="var(--surface-container)" stroke="var(--primary)"></rect>
+          <text x="274" y="50" fill="var(--primary)" font-family="var(--font-label)" font-size="11" letter-spacing="1">2. PETRI NET RTL (petri.vhd)</text>
+          <text x="274" y="78" fill="var(--on-surface)" font-family="var(--font-headline)" font-size="15" font-weight="600">24 Places · 61 Transitions</text>
+          <text x="274" y="104" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="12">Q0–Q15: 4×4 Speed×Incline</text>
+          <text x="274" y="126" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="12">Q16–Q23: Parallel Control</text>
+          <text x="274" y="148" fill="var(--tertiary)" font-family="var(--font-label)" font-size="12">Tr48–Tr52: Shared T10 / T15</text>
+          <text x="274" y="170" fill="var(--positive)" font-family="var(--font-label)" font-size="11">Reset → Initial Marking Q0</text>
+
+          <!-- Connector 2->3 -->
+          <line x1="490" y1="106" x2="528" y2="106" stroke="var(--tertiary)" stroke-width="2" marker-end="url(#arch-arrow-amber)"></line>
+
+          <!-- Stage 3: Encoded Outputs -->
+          <rect x="532" y="24" width="190" height="164" rx="10" fill="var(--surface-container)" stroke="var(--outline)"></rect>
+          <text x="548" y="50" fill="var(--tertiary)" font-family="var(--font-label)" font-size="11" letter-spacing="1">3. ENCODED BIT PAIRS</text>
+          <text x="548" y="82" fill="var(--on-surface)" font-family="var(--font-label)" font-size="13" font-weight="600">C1 : C0 (Speed)</text>
+          <text x="548" y="102" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="12">00 · 01 · 10 · 11</text>
+          <text x="548" y="134" fill="var(--on-surface)" font-family="var(--font-label)" font-size="13" font-weight="600">P1 : P0 (Incline)</text>
+          <text x="548" y="154" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="12">00 · 01 · 10 · 11</text>
+          <text x="548" y="174" fill="var(--error)" font-family="var(--font-label)" font-size="11">S = 0 forces 00 / 00</text>
+
+          <!-- Connector 3->4 -->
+          <line x1="722" y1="106" x2="760" y2="106" stroke="var(--primary)" stroke-width="2" marker-end="url(#arch-arrow-cyan)"></line>
+
+          <!-- Stage 4: DE0-CV LEDs -->
+          <rect x="764" y="24" width="180" height="164" rx="10" fill="var(--surface-container)" stroke="var(--outline)"></rect>
+          <text x="780" y="50" fill="var(--primary)" font-family="var(--font-label)" font-size="11" letter-spacing="1">4. TERASIC DE0-CV</text>
+          <text x="780" y="82" fill="var(--on-surface)" font-family="var(--font-headline)" font-size="15" font-weight="600">Board LED Indicators</text>
+          <text x="780" y="108" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="12">C0, C1, P0, P1 LEDs</text>
+          <text x="780" y="136" fill="var(--on-surface-variant)" font-family="var(--font-body)" font-size="12">Visual proxy only:</text>
+          <text x="780" y="154" fill="var(--tertiary)" font-family="var(--font-label)" font-size="11">No motor controlled</text>
+          <text x="780" y="170" fill="var(--tertiary)" font-family="var(--font-label)" font-size="11">No incline actuator</text>
+        </svg>
+      </div>
+
+      <div class="split-grid">
+        <article class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:var(--space-sm); flex-wrap:wrap;">
+            <span class="data-label">RTL Functional Simulation</span>
+            <span class="status-chip">GHDL 6.1.0 Verified</span>
+          </div>
+          <h3>Automated Testbench (<code>RDP/tb_petri.vhd</code>)</h3>
+          <ul class="boundary-list">
+            <li>Checks selected manual and automatic scenarios, reset, presence loss, reduced intervals, and output pairs <code>C1:C0 / P1:P0</code>. It does not test every transition individually.</li>
+            <li>Checks High Intensity reduced intervals of <strong>10 + 15 + 10 + 5</strong> clock ticks, observing the final 5-tick segment with the existing shared <code>T15</code> counter (no separate <code>T5</code> timer).</li>
+            <li>Checks Low Intensity reduced intervals of <strong>15 + 10</strong> clock ticks across <code>Q0 → Q1 → Q6 → Q0</code>.</li>
+          </ul>
+        </article>
+
+        <article class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:var(--space-sm); flex-wrap:wrap;">
+            <span class="data-label">Hardware Demonstration &amp; Exclusions</span>
+            <span class="status-chip amber">LED Proxy Only</span>
+          </div>
+          <h3>Terasic DE0-CV Board Scope Boundary</h3>
+          <ul class="boundary-list">
+            <li>Physical demonstration maps speed and incline bits to board LEDs; <strong>no motor or incline actuator was controlled</strong>, and routine intervals were shortened for demonstration.</li>
+            <li>GHDL 6.1.0 validation proves functional RTL behavior only—<strong>not</strong> Quartus synthesis, pin timing analysis, or timing closure.</li>
+            <li>Archived manual-mode waveform captures predate the reconciled RTL and are retained strictly as historical reference.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive Petri Net Explorer & Route Simulator -->
+    <section class="narrative-section" aria-labelledby="sec-explorer-heading">
+      <div class="section-header">
+        <span class="data-label">02 · Interactive Petri Net &amp; Route Explorer</span>
+        <h2 class="section-title" id="sec-explorer-heading">Explore Automatic Routes, Shared Counters, and Presence Loss</h2>
+        <p>
+          Illustrated route walkthrough based on the reconciled Petri net and VHDL equations. This browser interaction is not a GHDL trace or direct RTL execution. Choose High or Low, step through the reduced demonstration intervals, or inspect the manual lattice. Board switch <code>S</code> represents presence; losing it moves control to <code>Q22</code> on a clock edge.
+          Profile selection starts a new walkthrough. “Advance Interval” skips the visual tick count; “Play Illustration” shows the reduced interval progression.
+        </p>
+      </div>
+
+      <div class="explorer-layout">
+        <!-- Interactive SVG Petri Net Canvas -->
+        <div class="petri-svg-wrap">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:var(--space-sm); padding: var(--space-xs) var(--space-sm);">
+            <span class="data-label">Reconciled Topology (P11-reconciled.excalidraw · Q0–Q23 / T0–T60)</span>
+            <div style="display:flex; gap:var(--space-sm); flex-wrap:wrap;">
+              <span class="status-chip cyan">Cyan: Active Marking / Signal</span>
+              <span class="status-chip amber">Amber: Timed Auto Tr48–Tr52</span>
+            </div>
+          </div>
+
+          <svg id="petri-net-svg" viewBox="0 0 820 595" role="img" aria-label="Interactive 4 by 4 Petri net speed and incline lattice Q0 to Q15 with parallel control subnets Q16 to Q23">
+            <defs>
+              <marker id="pn-arr-ctx" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--data-context)"></path>
+              </marker>
+              <marker id="pn-arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--primary)"></path>
+              </marker>
+              <marker id="pn-arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--tertiary)"></path>
+              </marker>
+              <marker id="pn-arr-pos" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--positive)"></path>
+              </marker>
+            </defs>
+
+            <!-- Parallel Control Subnets Banner (Q16–Q23 / T53–T60) -->
+            <g id="parallel-subnets">
+              <rect x="14" y="10" width="238" height="106" rx="8" fill="var(--surface-container-low)" stroke="var(--outline-variant)"></rect>
+              <text x="26" y="29" fill="var(--primary)" font-family="var(--font-label)" font-size="10" letter-spacing="0.8">PARALLEL CONTROL (Q16–Q23 · Tr53–Tr60)</text>
+
+              <text x="26" y="51" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="10">MODE</text>
+              <rect id="sub-mode-pill" x="98" y="38" width="142" height="20" rx="4" fill="var(--cyan-tint)" stroke="var(--cyan-border)"></rect>
+              <text id="sub-mode-text" x="169" y="52" text-anchor="middle" fill="var(--primary)" font-family="var(--font-label)" font-size="10">Auto (Q16–Q17)</text>
+
+              <text x="26" y="76" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="10">INTENSITY</text>
+              <rect id="sub-int-pill" x="98" y="63" width="142" height="20" rx="4" fill="var(--amber-tint)" stroke="var(--amber-border)"></rect>
+              <text id="sub-int-text" x="169" y="77" text-anchor="middle" fill="var(--tertiary)" font-family="var(--font-label)" font-size="10">Alta / High selected</text>
+
+              <text x="26" y="101" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="10">EXERCISE</text>
+              <rect id="sub-ex-pill" x="98" y="88" width="142" height="20" rx="4" fill="var(--surface-container)" stroke="var(--outline)"></rect>
+              <text id="sub-ex-text" x="169" y="102" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="10">Encendido' (Off)</text>
+            </g>
+
+            <!-- Axis Legend -->
+            <g aria-hidden="true">
+              <text x="580" y="30" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="10">V+ (Speed C1:C0) ↘</text>
+              <text x="580" y="47" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="10">P+ (Incline P1:P0) ↙</text>
+              <text x="580" y="64" fill="var(--tertiary)" font-family="var(--font-label)" font-size="10">Auto Timed: Tr48–Tr52 ↓</text>
+            </g>
+
+            <!-- Manual Lattice Arcs & Transitions (rendered by JS for precision) -->
+            <g id="lattice-arcs"></g>
+
+            <!-- Automatic Timed Route Arcs -->
+            <g id="auto-arcs">
+              <!-- Tr0: Q0 (410, 86) -> Q1 (506, 154) -->
+              <path id="arc-Tr0" class="arc-line" d="M 429 99 L 486 140" marker-end="url(#pn-arr-ctx)"></path>
+              <line id="tbar-Tr0" class="trans-bar" x1="464" y1="110" x2="450" y2="128" onclick="inspectTransition('Tr0')"></line>
+              <text x="470" y="108" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="10">Tr0</text>
+
+              <!-- Tr48: Q1 (506, 154) -> Q6 (506, 290) -->
+              <path id="arc-Tr48" class="arc-line is-auto-amber" d="M 506 177 L 506 266" marker-end="url(#pn-arr-amber)"></path>
+              <line id="tbar-Tr48" class="trans-bar is-auto" x1="494" y1="222" x2="518" y2="222" onclick="inspectTransition('Tr48')"></line>
+              <text x="524" y="226" fill="var(--tertiary)" font-family="var(--font-label)" font-size="10">Tr48 (T10/T15)</text>
+
+              <!-- Tr50: Q6 (506, 290) -> Q11 (506, 426) -->
+              <path id="arc-Tr50" class="arc-line is-auto-amber" d="M 506 313 L 506 402" marker-end="url(#pn-arr-amber)"></path>
+              <line id="tbar-Tr50" class="trans-bar is-auto" x1="494" y1="358" x2="518" y2="358" onclick="inspectTransition('Tr50')"></line>
+              <text x="524" y="362" fill="var(--tertiary)" font-family="var(--font-label)" font-size="10">Tr50 (T15)</text>
+
+              <!-- Tr51: Q11 (506, 426) -> Q15 (410, 494) -->
+              <path id="arc-Tr51" class="arc-line is-auto-amber" d="M 487 439 L 430 480" marker-end="url(#pn-arr-amber)"></path>
+              <line id="tbar-Tr51" class="trans-bar is-auto" x1="452" y1="448" x2="466" y2="468" onclick="inspectTransition('Tr51')"></line>
+              <text x="468" y="476" fill="var(--tertiary)" font-family="var(--font-label)" font-size="10">Tr51 (T10)</text>
+
+              <!-- Tr49: Q6 (506, 290) -> Q0 (410, 86) Low Intensity return -->
+              <path id="arc-Tr49" class="arc-line is-auto-amber" d="M 527 280 C 660 220, 620 82, 435 82" marker-end="url(#pn-arr-amber)"></path>
+              <line id="tbar-Tr49" class="trans-bar is-auto" x1="600" y1="150" x2="616" y2="164" onclick="inspectTransition('Tr49')"></line>
+              <text x="622" y="160" fill="var(--tertiary)" font-family="var(--font-label)" font-size="10">Tr49 (T10 · Low)</text>
+
+              <!-- Tr52: Q15 (410, 494) -> Q0 (410, 86) High Intensity return -->
+              <path id="arc-Tr52" class="arc-line is-auto-amber" d="M 388 504 C 80 560, 40 130, 385 86" marker-end="url(#pn-arr-amber)"></path>
+              <line id="tbar-Tr52" class="trans-bar is-auto" x1="126" y1="406" x2="144" y2="394" onclick="inspectTransition('Tr52')"></line>
+              <text x="148" y="418" fill="var(--tertiary)" font-family="var(--font-label)" font-size="10">Tr52 (Shared T15 · 5 ticks)</text>
+            </g>
+
+            <!-- Places Q0–Q15 (rendered by JS) -->
+            <g id="lattice-places"></g>
+          </svg>
+        </div>
+
+        <!-- Telemetry & Controls Rail -->
+        <aside class="panel telemetry-wrap" aria-label="Controller telemetry and controls">
+          <div class="control-group">
+            <span class="data-label">1. Execution Profile</span>
+            <div class="segmented-row" role="group" aria-label="Select controller mode">
+              <button type="button" class="btn active-mode" id="btn-mode-high" onclick="setProfile('high')">Auto · High</button>
+              <button type="button" class="btn" id="btn-mode-low" onclick="setProfile('low')">Auto · Low</button>
+              <button type="button" class="btn" id="btn-mode-manual" onclick="setProfile('manual')">Manual (V± / P±)</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="data-label">2. Illustrated Control Inputs</span>
+            <div class="segmented-row">
+              <button type="button" class="btn primary" id="btn-start-resume" onclick="triggerStartOrResume()">Start / Finish (I = 1)</button>
+              <button type="button" class="btn" id="btn-sensor-s" onclick="togglePresenceSensor()">Presence S = 1</button>
+              <button type="button" class="btn" id="btn-reset" onclick="resetController()">Reset → Q0</button>
+            </div>
+          </div>
+
+          <!-- Automatic Playback Controls -->
+          <div class="control-group" id="auto-playback-box">
+            <span class="data-label">3. Illustrated Automatic Route (Reduced Demo Ticks)</span>
+            <div class="segmented-row">
+              <button type="button" class="btn" id="btn-play-pause" onclick="toggleAutoPlay()">Play Illustration</button>
+              <button type="button" class="btn" id="btn-step-next" onclick="stepAutoTransition()">Advance Interval</button>
+            </div>
+            <div class="well" style="display:grid; gap:var(--space-xs);">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="data-label" id="counter-label">Shared Timer: T10 / T15 Idle</span>
+                <span class="data-label" id="tick-ratio" style="color:var(--tertiary);">0 / 0 ticks</span>
+              </div>
+              <div class="tick-bar-track" aria-hidden="true">
+                <div class="tick-bar-fill" id="tick-bar-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Manual Stepping Controls -->
+          <div class="control-group" id="manual-step-box" hidden>
+            <span class="data-label">3. Manual Speed &amp; Incline Inputs (Tr0–Tr47)</span>
+            <div class="segmented-row">
+              <button type="button" class="btn" onclick="manualStep('V+')">Speed V+</button>
+              <button type="button" class="btn" onclick="manualStep('V-')">Speed V-</button>
+              <button type="button" class="btn" onclick="manualStep('P+')">Incline P+</button>
+              <button type="button" class="btn" onclick="manualStep('P-')">Incline P-</button>
+            </div>
+          </div>
+
+          <!-- Simulated Terasic DE0-CV LEDs -->
+          <div class="control-group">
+            <span class="data-label">Terasic DE0-CV Encoded LED Indicators</span>
+            <div class="led-bank">
+              <div class="led-pair-box">
+                <div class="led-pair-header">
+                  <span class="data-label">Speed C1:C0</span>
+                  <span class="data-label" id="readout-speed-bits" style="color:var(--primary);">00</span>
+                </div>
+                <div class="led-row">
+                  <div class="led-indicator">
+                    <span class="led-bulb" id="led-c1"></span>
+                    <span>C1</span>
+                  </div>
+                  <div class="led-indicator">
+                    <span class="led-bulb" id="led-c0"></span>
+                    <span>C0</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="led-pair-box">
+                <div class="led-pair-header">
+                  <span class="data-label">Incline P1:P0</span>
+                  <span class="data-label" id="readout-incline-bits" style="color:var(--tertiary);">00</span>
+                </div>
+                <div class="led-row">
+                  <div class="led-indicator">
+                    <span class="led-bulb" id="led-p1"></span>
+                    <span>P1</span>
+                  </div>
+                  <div class="led-indicator">
+                    <span class="led-bulb" id="led-p0"></span>
+                    <span>P0</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active State & Equation Readout -->
+          <div class="well" style="display:grid; gap:var(--space-xs);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:var(--space-sm); flex-wrap:wrap;">
+              <span class="data-label">Active State &amp; Firing Guard</span>
+              <span class="status-chip cyan" id="state-badge">Q0 · 00 / 00</span>
+            </div>
+            <p id="state-description" style="font-size:0.9375rem; color:var(--on-surface);">
+              Initial marking Q0 after Reset. Press <strong>Start (I = 1)</strong> with <code>S = 1</code> to illustrate <code>Tr0</code>.
+            </p>
+            <code id="last-equation" style="display:block; white-space:normal; line-height:1.45; color:var(--tertiary);">
+              Tr0: Manual.V+.Encendido + Auto.(Baja+Alta).I.S.Encendido'
+            </code>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Route Progression Strip -->
+      <div class="panel">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:var(--space-sm);">
+          <span class="data-label" id="route-strip-title">High Intensity Automatic Route (10 + 15 + 10 + 5 = 40 Reduced Clock Ticks)</span>
+          <span class="data-label" style="color:var(--tertiary);">Shared T15 Counter · No Separate T5 Timer</span>
+        </div>
+        <div class="route-steps" id="route-strip" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- Section 3: Presence loss and hardware demonstration -->
+    <section class="narrative-section" aria-labelledby="sec-safety-heading">
+      <div class="section-header">
+        <span class="data-label">03 · Safety Interlock &amp; Board Mapping</span>
+        <h2 class="section-title" id="sec-safety-heading">Presence Loss (S = 0) and Finalization (I = 1)</h2>
+        <p>
+          In the RTL, <code>S</code> is a presence input represented by a board switch, not a physical weight sensor. At the next rising clock edge after <code>S = 0</code>, <code>Tr59</code> moves control from <code>Q21</code> to <code>Q22</code>. Speed becomes <code>00</code>; incline may retain its encoded value. <code>I = 1</code> then fires <code>Tr60</code> toward finalization, followed by the initial marking. This does not resume the interrupted route.
+        </p>
+      </div>
+
+      <div class="split-grid">
+        <article class="panel">
+          <span class="data-label">3-Step Safety Sequence</span>
+          <div style="display:grid; gap:var(--space-md);">
+            <div class="well">
+              <span class="data-label" style="color:var(--primary);">Step A · Active Routine (S = 1, Encendido = 1)</span>
+              <p style="margin-top:var(--space-xs); font-size:0.95rem;">
+                Timed transitions <code>Tr48</code>–<code>Tr52</code> require <code>S · Encendido</code>. Board LEDs actively display encoded levels such as <code>01/00</code> (<code>Q1</code>) or <code>10/01</code> (<code>Q6</code>).
+              </p>
+            </div>
+            <div class="well">
+              <span class="data-label" style="color:var(--error);">Step B · Presence Lost (Tr59: Q21 → Q22)</span>
+              <p style="margin-top:var(--space-xs); font-size:0.95rem;">
+                With <code>S = 0</code>, the next clock edge removes <code>Encendido</code>. Speed bits become <code>00</code>; incline bits can retain their value because their output equations are not gated by <code>Encendido</code>.
+              </p>
+            </div>
+            <div class="well">
+              <span class="data-label" style="color:var(--positive);">Step C · Finalize (Tr60: Q22 → Q23)</span>
+              <p style="margin-top:var(--space-xs); font-size:0.95rem;">
+                Asserting <code>I = 1</code> in <code>Q22</code> leads to <code>Q23</code>; the controller subsequently returns to its initial marking. Restoring <code>S = 1</code> alone does not resume the previous route.
+              </p>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <span class="data-label">Terasic DE0-CV Physical Mapping</span>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Signal</th>
+                  <th>Role in Prototype</th>
+                  <th>Board / RTL Representation</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">Reset</td>
+                  <td>Initial marking</td>
+                  <td>Pushbutton establishes <code>Q0</code> (<code>00 / 00</code>)</td>
+                </tr>
+                <tr>
+                  <td class="mono">I · S</td>
+                  <td>Start and presence input</td>
+                  <td>Board inputs; <code>S</code> represents presence, and its loss fires <code>Tr59</code> on a clock edge</td>
+                </tr>
+                <tr>
+                  <td class="mono">C1 : C0</td>
+                  <td>Speed output (0–3)</td>
+                  <td>Board LED indicators (<code>00</code> stopped to <code>11</code> max)</td>
+                </tr>
+                <tr>
+                  <td class="mono">P1 : P0</td>
+                  <td>Incline output (0–3)</td>
+                  <td>Board LED indicators (<code>00</code> flat to <code>11</code> max)</td>
+                </tr>
+                <tr>
+                  <td class="mono">T10 / T15</td>
+                  <td>Shared interval counters</td>
+                  <td>Shortened demo intervals; <code>10+15+10+5</code> / <code>15+10</code> ticks in GHDL</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Section 4: Complete Reconciled Network Reference -->
+    <section class="narrative-section" aria-labelledby="sec-ref-heading">
+      <div class="section-header">
+        <span class="data-label">04 · Reconciled Network Catalogue</span>
+        <h2 class="section-title" id="sec-ref-heading">All 61 Transitions (Tr0–Tr60) and 24 Places (Q0–Q23)</h2>
+        <p>
+          Browse a compact transition reference based on <code>P11-reconciled.excalidraw</code> and <code>RDP/petri.vhd</code>. This catalogue is a reading aid; the testbench does not verify every transition individually. Diagram label <code>T20</code> is normalized to <code>T20:</code> without changing its <code>Tr20</code> equation.
+        </p>
+      </div>
+
+      <div class="panel">
+        <div class="filter-toolbar">
+          <div class="segmented-row" role="group" aria-label="Filter transitions by category">
+            <button type="button" class="btn active-mode" id="flt-all" onclick="setTableFilter('all')">All (61)</button>
+            <button type="button" class="btn" id="flt-auto" onclick="setTableFilter('auto')">Start + Auto (6)</button>
+            <button type="button" class="btn" id="flt-manual" onclick="setTableFilter('manual')">Manual Lattice (47)</button>
+            <button type="button" class="btn" id="flt-control" onclick="setTableFilter('control')">Control Subnets (8)</button>
+          </div>
+          <div class="input-field-wrap">
+            <label for="trans-search" class="data-label">Search ID, Place, or Condition</label>
+            <input type="text" id="trans-search" class="text-input" placeholder="e.g. Tr48, Q6, T20, P+, Alta" oninput="renderTransitionTable()">
+          </div>
+        </div>
+
+        <div class="table-scroll" style="max-height: 410px; overflow-y: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Diagram / RTL</th>
+                <th>Category</th>
+                <th>Arc (From → To)</th>
+                <th>Firing Equation / Note</th>
+              </tr>
+            </thead>
+            <tbody id="transition-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <details class="panel-disclosure">
+        <summary>
+          <span>View Complete 16-State Motion Matrix (Q0–Q15) &amp; Parallel Subnets (Q16–Q23)</span>
+          <span>Expand</span>
+        </summary>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Place</th>
+                <th>Speed C1:C0</th>
+                <th>Incline P1:P0</th>
+                <th>Active Label &amp; Auto Timer Binding</th>
+              </tr>
+            </thead>
+            <tbody id="places-table-body"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <footer class="footer-note">
+      <span>Academic FPGA Control Prototype · Terasic DE0-CV · 24-Place / 61-Transition Petri Net</span>
+      <span>Functional RTL testbench (<code>RDP/tb_petri.vhd</code>) passed under GHDL 6.1.0 · LED proxy demonstration only</span>
+    </footer>
+  </main>
+
+  <script>
+    // Reconciled Place Definitions (Q0-Q15 Motion Matrix + Q16-Q23 Parallel Subnets)
+    const PLACES = [
+      { id: `Q0`, c: 0, p: 0, cBits: `00`, pBits: `00`, label: `Initial idle state (All LEDs off)`, timer: `Wait I · S` },
+      { id: `Q1`, c: 1, p: 0, cBits: `01`, pBits: `00`, label: `C0 / Encendido`, timer: `T15 / Auto.Baja , T10 / Auto.Alta` },
+      { id: `Q2`, c: 2, p: 0, cBits: `10`, pBits: `00`, label: `C1 / Encendido`, timer: `Manual only` },
+      { id: `Q3`, c: 3, p: 0, cBits: `11`, pBits: `00`, label: `C1 C0 / Encendido`, timer: `Manual only` },
+      { id: `Q4`, c: 0, p: 1, cBits: `00`, pBits: `01`, label: `P0 / Encendido`, timer: `Manual only` },
+      { id: `Q5`, c: 1, p: 1, cBits: `01`, pBits: `01`, label: `P0 C0 / Encendido`, timer: `Manual only` },
+      { id: `Q6`, c: 2, p: 1, cBits: `10`, pBits: `01`, label: `P0 C1 / Encendido`, timer: `T10 / Auto.Baja , T15 / Auto.Alta` },
+      { id: `Q7`, c: 3, p: 1, cBits: `11`, pBits: `01`, label: `P0 C1 C0 / Encendido`, timer: `Manual only` },
+      { id: `Q8`, c: 0, p: 2, cBits: `00`, pBits: `10`, label: `P1 / Encendido`, timer: `Manual only` },
+      { id: `Q9`, c: 1, p: 2, cBits: `01`, pBits: `10`, label: `P1 C0 / Encendido`, timer: `Manual only` },
+      { id: `Q10`, c: 2, p: 2, cBits: `10`, pBits: `10`, label: `P1 C1 / Encendido`, timer: `Manual only` },
+      { id: `Q11`, c: 3, p: 2, cBits: `11`, pBits: `10`, label: `P1 C1 C0 / Encendido`, timer: `T10 / Auto.Alta` },
+      { id: `Q12`, c: 0, p: 3, cBits: `00`, pBits: `11`, label: `P1 P0 / Encendido`, timer: `Manual only` },
+      { id: `Q13`, c: 1, p: 3, cBits: `01`, pBits: `11`, label: `P1 P0 C0 / Encendido`, timer: `Manual only` },
+      { id: `Q14`, c: 2, p: 3, cBits: `10`, pBits: `11`, label: `P1 P0 C1 / Encendido`, timer: `Manual only` },
+      { id: `Q15`, c: 3, p: 3, cBits: `11`, pBits: `11`, label: `P1 P0 C1 C0 / Encendido`, timer: `Shared T15 (5 ticks in GHDL)` }
+    ];
+
+    const SUBNET_PLACES = [
+      { id: `Q16–Q17`, cBits: `—`, pBits: `—`, label: `Mode Subnet: Manual / Auto`, timer: `Parallel state token` },
+      { id: `Q18–Q19`, cBits: `—`, pBits: `—`, label: `Intensity Subnet: Low (Baja) / High (Alta)`, timer: `Parallel state token` },
+      { id: `Q20–Q23`, cBits: `—`, pBits: `—`, label: `Exercise Control (idle / active / presence lost / finalize)`, timer: `Tr59: Q21→Q22; Tr60: Q22→Q23` }
+    ];
+
+    // Exact coordinate helper for 4x4 diamond lattice inside 820x595 viewBox
+    function getPlaceCoords(c, p) {
+      return {
+        x: 410 + (c - p) * 96,
+        y: 86 + (c + p) * 68
+      };
+    }
+
+    // Build complete 61-transition catalogue (T0-T60 / Tr0-Tr60)
+    const TRANSITIONS = [];
+    // Row V+/V- blocks: [baseT, rowP]
+    const speedRows = [
+      [0, 0],
+      [14, 1],
+      [28, 2],
+      [42, 3]
+    ];
+    speedRows.forEach(function(pair) {
+      const base = pair[0];
+      const p = pair[1];
+      for (let c = 0; c < 3; c++) {
+        const tPlus = base + c * 2;
+        const tMinus = base + c * 2 + 1;
+        const qFrom = `Q` + (p * 4 + c);
+        const qTo = `Q` + (p * 4 + c + 1);
+        if (tPlus === 0) {
+          TRANSITIONS.push({
+            id: `T0`,
+            rtl: `Tr0`,
+            cat: `auto`,
+            catLabel: `Start (Manual / Auto)`,
+            from: qFrom,
+            to: qTo,
+            eq: `T0: Manual.V+.Encendido + Auto.(Baja+Alta).I.S.Encendido'`
+          });
+        } else {
+          TRANSITIONS.push({
+            id: `T` + tPlus,
+            rtl: `Tr` + tPlus,
+            cat: `manual`,
+            catLabel: `Manual V+`,
+            from: qFrom,
+            to: qTo,
+            eq: `T` + tPlus + `: Manual.V+.Encendido`
+          });
+        }
+        TRANSITIONS.push({
+          id: `T` + tMinus,
+          rtl: `Tr` + tMinus,
+          cat: `manual`,
+          catLabel: `Manual V-`,
+          from: qTo,
+          to: qFrom,
+          eq: `T` + tMinus + `: Manual.V-.Encendido`
+        });
+      }
+    });
+
+    // Incline P+/P- blocks: [baseT, fromP]
+    const inclineRows = [
+      [6, 0],
+      [20, 1],
+      [34, 2]
+    ];
+    inclineRows.forEach(function(pair) {
+      const base = pair[0];
+      const p = pair[1];
+      for (let c = 0; c < 4; c++) {
+        const tPlus = base + c * 2;
+        const tMinus = base + c * 2 + 1;
+        const qFrom = `Q` + (p * 4 + c);
+        const qTo = `Q` + ((p + 1) * 4 + c);
+        const note = tPlus === 20 ? ` (Source writes T20 without colon; normalized to T20:)` : ``;
+        TRANSITIONS.push({
+          id: `T` + tPlus,
+          rtl: `Tr` + tPlus,
+          cat: `manual`,
+          catLabel: `Manual P+`,
+          from: qFrom,
+          to: qTo,
+          eq: `T` + tPlus + `: Manual.P+.Encendido` + note
+        });
+        TRANSITIONS.push({
+          id: `T` + tMinus,
+          rtl: `Tr` + tMinus,
+          cat: `manual`,
+          catLabel: `Manual P-`,
+          from: qTo,
+          to: qFrom,
+          eq: `T` + tMinus + `: Manual.P-.Encendido`
+        });
+      }
+    });
+
+    // Automatic timed transitions T48-T52
+    TRANSITIONS.push(
+      { id: `T48`, rtl: `Tr48`, cat: `auto`, catLabel: `Auto Timed`, from: `Q1`, to: `Q6`, eq: `T48: Auto.S.Encendido.((Baja.T15)+(Alta.T10))` },
+      { id: `T49`, rtl: `Tr49`, cat: `auto`, catLabel: `Auto Timed (Low)`, from: `Q6`, to: `Q0`, eq: `T49: Auto.Baja.S.Encendido.T10 (10 ticks)` },
+      { id: `T50`, rtl: `Tr50`, cat: `auto`, catLabel: `Auto Timed (High)`, from: `Q6`, to: `Q11`, eq: `T50: Auto.Alta.S.Encendido.T15 (15 ticks)` },
+      { id: `T51`, rtl: `Tr51`, cat: `auto`, catLabel: `Auto Timed (High)`, from: `Q11`, to: `Q15`, eq: `T51: Auto.Alta.S.Encendido.T10 (10 ticks)` },
+      { id: `T52`, rtl: `Tr52`, cat: `auto`, catLabel: `Auto Timed (High)`, from: `Q15`, to: `Q0`, eq: `T52: Auto.Alta.S.Encendido.T15 (5 ticks observed on shared T15 counter; no T5 timer)` }
+    );
+
+    // Parallel control transitions T53-T60
+    const controlSpecs = [
+      { id: `T53`, rtl: `Tr53`, sub: `Mode Subnet`, arc: `Q16 Auto → Q17 Manual`, desc: `Q16 · ((M · Q0) + ((Pp + Pm + Vp + Vm) · Auto · Encendido))` },
+      { id: `T54`, rtl: `Tr54`, sub: `Mode Subnet`, arc: `Q17 Manual → Q16 Auto`, desc: `Q17 · M · Q0` },
+      { id: `T55`, rtl: `Tr55`, sub: `Intensity Subnet`, arc: `Baja ↔ Alta`, desc: `Intensity selection to High (Alta)` },
+      { id: `T56`, rtl: `Tr56`, sub: `Intensity Subnet`, arc: `Alta ↔ Baja`, desc: `Intensity selection to Low (Baja)` },
+      { id: `T57`, rtl: `Tr57`, sub: `Exercise Control`, arc: `Apagado → Encendido`, desc: `Enable exercise active state on Start (I · S)` },
+      { id: `T58`, rtl: `Tr58`, sub: `Exercise Control`, arc: `Q21 active → Q23 finalize`, desc: `Q21 · I · S (normal stop)` },
+      { id: `T59`, rtl: `Tr59`, sub: `Exercise Control`, arc: `Q21 active → Q22 presence lost`, desc: `Q21 · NOT S; speed 00, incline may persist` },
+      { id: `T60`, rtl: `Tr60`, sub: `Exercise Control`, arc: `Q22 presence lost → Q23 finalize`, desc: `Q22 · I; finalizes, does not resume` }
+    ];
+    controlSpecs.forEach(function(item) {
+      TRANSITIONS.push({
+        id: item.id,
+        rtl: item.rtl,
+        cat: `control`,
+        catLabel: item.sub,
+        from: item.arc,
+        to: `Parallel`,
+        eq: item.desc
+      });
+    });
+
+    // Sort numerically by transition index
+    TRANSITIONS.sort(function(a, b) {
+      return parseInt(a.id.slice(1), 10) - parseInt(b.id.slice(1), 10);
+    });
+
+    // Automatic Routes Data
+    const ROUTES = {
+      high: {
+        title: `High Intensity Automatic Route (10 + 15 + 10 + 5 = 40 Reduced Clock Ticks)`,
+        steps: [
+          { place: `Q0`, trans: `Tr0`, timer: `Start I·S`, ticks: 0, desc: `Initial marking Q0 (00/00). Press Start (I=1) with S=1 to fire Tr0.` },
+          { place: `Q1`, trans: `Tr48`, timer: `T10 (10 ticks)`, ticks: 10, desc: `Speed 1 (01/00). Counting 10 ticks on shared T10 timer before Tr48.` },
+          { place: `Q6`, trans: `Tr50`, timer: `T15 (15 ticks)`, ticks: 15, desc: `Speed 2, Incline 1 (10/01). Counting 15 ticks on shared T15 timer before Tr50.` },
+          { place: `Q11`, trans: `Tr51`, timer: `T10 (10 ticks)`, ticks: 10, desc: `Speed 3, Incline 2 (11/10). Counting 10 ticks on shared T10 timer before Tr51.` },
+          { place: `Q15`, trans: `Tr52`, timer: `Shared T15 (5 ticks)`, ticks: 5, desc: `Max Speed & Incline (11/11). Observing 5 ticks with shared T15 counter (no T5 timer) before Tr52 returns to Q0.` }
+        ]
+      },
+      low: {
+        title: `Low Intensity Automatic Route (15 + 10 = 25 Reduced Clock Ticks)`,
+        steps: [
+          { place: `Q0`, trans: `Tr0`, timer: `Start I·S`, ticks: 0, desc: `Initial marking Q0 (00/00). Press Start (I=1) with S=1 to fire Tr0.` },
+          { place: `Q1`, trans: `Tr48`, timer: `T15 (15 ticks)`, ticks: 15, desc: `Speed 1 (01/00). Counting 15 ticks on shared T15 timer before Tr48.` },
+          { place: `Q6`, trans: `Tr49`, timer: `T10 (10 ticks)`, ticks: 10, desc: `Speed 2, Incline 1 (10/01). Counting 10 ticks on shared T10 timer before Tr49 returns to Q0.` }
+        ]
+      }
+    };
+
+    // Simulator State
+    const simState = {
+      profile: `high`,
+      currentPlace: `Q0`,
+      routeStepIdx: 0,
+      running: false,
+      pausedBySensor: false,
+      routeComplete: false,
+      terminationNote: ``,
+      presenceS: true,
+      autoPlaying: false,
+      tickProgress: 0,
+      lastTransition: `Tr0`,
+      timerHandle: null,
+      tableFilter: `all`
+    };
+
+    function getTransitionByRtl(rtlName) {
+      return TRANSITIONS.find(function(t) { return t.rtl === rtlName; });
+    }
+
+    function getPlaceObj(id) {
+      return PLACES.find(function(p) { return p.id === id; }) || PLACES[0];
+    }
+
+    // Build SVG Lattice (arcs & places)
+    function initPetriSvg() {
+      const arcsGroup = document.getElementById(`lattice-arcs`);
+      const placesGroup = document.getElementById(`lattice-places`);
+      if (!arcsGroup || !placesGroup) return;
+
+      let arcsHtml = ``;
+      const speedBase = [0, 14, 28, 42];
+      const inclineBase = [6, 20, 34];
+      // Draw manual lattice edges between adjacent places with inspectable transition bars
+      for (let p = 0; p < 4; p++) {
+        for (let c = 0; c < 4; c++) {
+          const from = getPlaceCoords(c, p);
+          if (c < 3 && !(p === 0 && c === 0)) {
+            const toC = getPlaceCoords(c + 1, p);
+            const mx = (from.x + toC.x) / 2;
+            const my = (from.y + toC.y) / 2;
+            const trPlus = `Tr` + (speedBase[p] + c * 2);
+            const trMinus = `Tr` + (speedBase[p] + c * 2 + 1);
+            arcsHtml += `<line class="arc-line" x1="${from.x + 16}" y1="${from.y + 11}" x2="${toC.x - 16}" y2="${toC.y - 11}"></line>`;
+            arcsHtml += `<line class="trans-bar" x1="${mx - 6}" y1="${my + 8}" x2="${mx + 6}" y2="${my - 8}" tabindex="0" role="button" aria-label="Inspect ${trPlus} and ${trMinus}" onclick="inspectManualPair('${trPlus}','${trMinus}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();inspectManualPair('${trPlus}','${trMinus}');}"></line>`;
+          }
+          if (p < 3) {
+            const toP = getPlaceCoords(c, p + 1);
+            const mx = (from.x + toP.x) / 2;
+            const my = (from.y + toP.y) / 2;
+            const trPlus = `Tr` + (inclineBase[p] + c * 2);
+            const trMinus = `Tr` + (inclineBase[p] + c * 2 + 1);
+            arcsHtml += `<line class="arc-line" x1="${from.x - 16}" y1="${from.y + 11}" x2="${toP.x + 16}" y2="${toP.y - 11}"></line>`;
+            arcsHtml += `<line class="trans-bar" x1="${mx - 6}" y1="${my - 8}" x2="${mx + 6}" y2="${my + 8}" tabindex="0" role="button" aria-label="Inspect ${trPlus} and ${trMinus}" onclick="inspectManualPair('${trPlus}','${trMinus}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();inspectManualPair('${trPlus}','${trMinus}');}"></line>`;
+          }
+        }
+      }
+      arcsGroup.innerHTML = arcsHtml;
+
+      let placesHtml = ``;
+      PLACES.forEach(function(pl) {
+        const pt = getPlaceCoords(pl.c, pl.p);
+        placesHtml += `
+          <g class="place-node" id="svg-place-${pl.id}" tabindex="0" role="button" aria-label="Place ${pl.id}, outputs ${pl.cBits} slash ${pl.pBits}" onclick="inspectPlace('${pl.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();inspectPlace('${pl.id}');}">
+            <circle class="place-circle" cx="${pt.x}" cy="${pt.y}" r="22"></circle>
+            <circle class="place-token" cx="${pt.x}" cy="${pt.y}" r="7"></circle>
+            <text x="${pt.x}" y="${pt.y - 2}" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="11" font-weight="600">${pl.id}</text>
+            <text x="${pt.x}" y="${pt.y + 12}" text-anchor="middle" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="9">${pl.cBits}/${pl.pBits}</text>
+          </g>
+        `;
+      });
+      placesGroup.innerHTML = placesHtml;
+    }
+
+    function updateSvgVisuals() {
+      const route = ROUTES[simState.profile];
+      const routePlaces = route ? route.steps.map(function(s) { return s.place; }) : [];
+
+      PLACES.forEach(function(pl) {
+        const el = document.getElementById(`svg-place-` + pl.id);
+        if (!el) return;
+        el.classList.remove(`is-active`, `is-route`, `is-paused`);
+        if (pl.id === simState.currentPlace) {
+          el.classList.add(simState.pausedBySensor ? `is-paused` : `is-active`);
+        } else if (routePlaces.indexOf(pl.id) !== -1) {
+          el.classList.add(`is-route`);
+        }
+      });
+
+      // Highlight route arcs
+      const autoArcIds = [`Tr0`, `Tr48`, `Tr49`, `Tr50`, `Tr51`, `Tr52`];
+      autoArcIds.forEach(function(tid) {
+        const arc = document.getElementById(`arc-` + tid);
+        const bar = document.getElementById(`tbar-` + tid);
+        if (!arc || !bar) return;
+        arc.classList.remove(`is-route`, `is-fired`);
+        bar.classList.remove(`is-fired`);
+
+        if (simState.profile === `high` && [`Tr0`, `Tr48`, `Tr50`, `Tr51`, `Tr52`].indexOf(tid) !== -1) {
+          arc.classList.add(`is-route`);
+        } else if (simState.profile === `low` && [`Tr0`, `Tr48`, `Tr49`].indexOf(tid) !== -1) {
+          arc.classList.add(`is-route`);
+        }
+        if (simState.lastTransition === tid && simState.running) {
+          arc.classList.add(`is-fired`);
+          bar.classList.add(`is-fired`);
+        }
+      });
+
+      // Update Parallel Subnets display inside SVG
+      const modeText = document.getElementById(`sub-mode-text`);
+      const intText = document.getElementById(`sub-int-text`);
+      const exText = document.getElementById(`sub-ex-text`);
+      const exPill = document.getElementById(`sub-ex-pill`);
+      if (modeText) modeText.textContent = simState.profile === `manual` ? `Manual (Q16–Q17)` : `Auto (Q16–Q17)`;
+      if (intText) intText.textContent = simState.profile === `low` ? `Baja / Low` : (simState.profile === `high` ? `Alta / High` : `Bypassed (Manual)`);
+      if (exText && exPill) {
+        if (simState.pausedBySensor) {
+          exText.textContent = `Q22 · Presence lost`;
+          exText.setAttribute(`fill`, `var(--error)`);
+          exPill.setAttribute(`fill`, `var(--error-tint)`);
+          exPill.setAttribute(`stroke`, `var(--error-border)`);
+        } else if (simState.running) {
+          exText.textContent = `Encendido (On)`;
+          exText.setAttribute(`fill`, `var(--positive)`);
+          exPill.setAttribute(`fill`, `var(--positive-tint)`);
+          exPill.setAttribute(`stroke`, `var(--positive-border)`);
+        } else {
+          exText.textContent = `Encendido' (Off)`;
+          exText.setAttribute(`fill`, `var(--on-surface)`);
+          exPill.setAttribute(`fill`, `var(--surface-container)`);
+          exPill.setAttribute(`stroke`, `var(--outline)`);
+        }
+      }
+    }
+
+    function updateTelemetryUI() {
+      const place = getPlaceObj(simState.currentPlace);
+      // Encendido gates speed in RTL; incline depends on the retained lattice place.
+      const cBits = simState.running ? place.cBits : `00`;
+      const pBits = place.pBits;
+
+      const ledC1 = document.getElementById(`led-c1`);
+      const ledC0 = document.getElementById(`led-c0`);
+      const ledP1 = document.getElementById(`led-p1`);
+      const ledP0 = document.getElementById(`led-p0`);
+      if (ledC1) ledC1.className = `led-bulb` + (cBits[0] === `1` ? ` on-cyan` : ``);
+      if (ledC0) ledC0.className = `led-bulb` + (cBits[1] === `1` ? ` on-cyan` : ``);
+      if (ledP1) ledP1.className = `led-bulb` + (pBits[0] === `1` ? ` on-amber` : ``);
+      if (ledP0) ledP0.className = `led-bulb` + (pBits[1] === `1` ? ` on-amber` : ``);
+
+      const spRead = document.getElementById(`readout-speed-bits`);
+      const inRead = document.getElementById(`readout-incline-bits`);
+      if (spRead) spRead.textContent = cBits;
+      if (inRead) inRead.textContent = pBits;
+
+      const badge = document.getElementById(`state-badge`);
+      if (badge) {
+        if (simState.pausedBySensor) {
+          badge.className = `status-chip error`;
+          badge.textContent = `Q22 (S=0) · ` + cBits + ` / ` + pBits;
+        } else {
+          badge.className = `status-chip cyan`;
+          badge.textContent = place.id + ` · ` + cBits + ` / ` + pBits;
+        }
+      }
+
+      const desc = document.getElementById(`state-description`);
+      const eqEl = document.getElementById(`last-equation`);
+      const tObj = getTransitionByRtl(simState.lastTransition);
+
+      if (desc) {
+        if (simState.pausedBySensor) {
+          desc.innerHTML = `<strong>Presence lost (Tr59: Q21 → Q22):</strong> Speed is <code>00</code>; incline remains <code>` + pBits + `</code> in this illustrated state. <code>S = 1</code> alone does not resume. Press <strong>I = 1</strong> to illustrate <code>Tr60</code> and finalization.`;
+        } else if (simState.terminationNote) {
+          desc.textContent = simState.terminationNote;
+        } else if (simState.routeComplete) {
+          desc.textContent = `Automatic route returned to Q0. The exercise-control token remains active (Q21); use I = 1 to illustrate normal stop Tr58.`;
+        } else if (!simState.running) {
+          desc.innerHTML = `Idle at initial marking <code>Q0</code> (<code>00 / 00</code>). Press <strong>Start (I = 1)</strong> with <code>S = 1</code> to enter active control.`;
+        } else if (simState.profile !== `manual`) {
+          const step = ROUTES[simState.profile].steps[simState.routeStepIdx];
+          desc.textContent = step ? step.desc : place.label;
+        } else {
+          desc.textContent = `Manual control at ` + place.id + ` (` + place.label + `). Use V± or P± to step across the 4×4 lattice.`;
+        }
+      }
+      if (eqEl && tObj) {
+        eqEl.textContent = tObj.eq;
+      }
+
+      // Tick bar
+      const counterLabel = document.getElementById(`counter-label`);
+      const tickRatio = document.getElementById(`tick-ratio`);
+      const tickFill = document.getElementById(`tick-bar-fill`);
+      if (simState.profile !== `manual` && counterLabel && tickRatio && tickFill) {
+        const step = ROUTES[simState.profile].steps[simState.routeStepIdx];
+        const targetTicks = step ? step.ticks : 0;
+        if (!simState.running || simState.routeComplete || targetTicks === 0) {
+          counterLabel.textContent = `Shared Timer: Idle (Waiting I · S)`;
+          tickRatio.textContent = `0 / 0 ticks`;
+          tickFill.style.width = `0%`;
+        } else {
+          counterLabel.textContent = `Next: ` + step.trans + ` (` + step.timer + `)`;
+          tickRatio.textContent = simState.tickProgress + ` / ` + targetTicks + ` ticks`;
+          const pct = Math.min(100, Math.round((simState.tickProgress / targetTicks) * 100));
+          tickFill.style.width = pct + `%`;
+        }
+      }
+
+      // Sensor button styling
+      const sBtn = document.getElementById(`btn-sensor-s`);
+      if (sBtn) {
+        sBtn.textContent = simState.presenceS ? `Presence S = 1` : `Presence S = 0`;
+        sBtn.className = simState.presenceS ? `btn` : `btn danger-active`;
+      }
+
+      // Play button label
+      const playBtn = document.getElementById(`btn-play-pause`);
+      if (playBtn) {
+        playBtn.textContent = simState.autoPlaying ? `Pause Illustration` : `Play Illustration`;
+        playBtn.className = simState.autoPlaying ? `btn amber-active` : `btn`;
+      }
+
+      renderRouteStrip();
+      updateSvgVisuals();
+    }
+
+    function renderRouteStrip() {
+      const strip = document.getElementById(`route-strip`);
+      const title = document.getElementById(`route-strip-title`);
+      if (!strip || !title) return;
+
+      if (simState.profile === `manual`) {
+        title.textContent = `Manual Mode Active — Bidirectional V± / P± Lattice Stepping`;
+        const p = getPlaceObj(simState.currentPlace);
+        strip.innerHTML = `
+          <span class="route-node current">Active: ${p.id} (${p.cBits}/${p.pBits})</span>
+          <span class="route-arrow">·</span>
+          <span class="route-node">Speed Level: C=${p.c} (${p.cBits})</span>
+          <span class="route-arrow">·</span>
+          <span class="route-node">Incline Level: P=${p.p} (${p.pBits})</span>
+        `;
+        return;
+      }
+
+      const route = ROUTES[simState.profile];
+      title.textContent = route.title;
+      let html = ``;
+      route.steps.forEach(function(st, idx) {
+        const cls = idx === simState.routeStepIdx && simState.running ? `route-node current` : (idx < simState.routeStepIdx && simState.running ? `route-node visited` : `route-node`);
+        const pl = getPlaceObj(st.place);
+        html += `<span class="${cls}">${st.place} (${pl.cBits}/${pl.pBits})</span>`;
+        const arrowLabel = st.ticks > 0 ? st.trans + ` (` + st.ticks + `t)` : st.trans;
+        html += `<span class="route-arrow">→ ${arrowLabel} →</span>`;
+      });
+      html += `<span class="route-node">Q0 (00/00)</span>`;
+      strip.innerHTML = html;
+    }
+
+    function stopAutoTimer() {
+      if (simState.timerHandle) {
+        clearInterval(simState.timerHandle);
+        simState.timerHandle = null;
+      }
+      simState.autoPlaying = false;
+    }
+
+    function setProfile(mode) {
+      stopAutoTimer();
+      simState.profile = mode;
+      simState.currentPlace = `Q0`;
+      simState.routeStepIdx = 0;
+      simState.running = false;
+      simState.pausedBySensor = false;
+      simState.routeComplete = false;
+      simState.terminationNote = ``;
+      simState.tickProgress = 0;
+      simState.lastTransition = null;
+
+      const bHigh = document.getElementById(`btn-mode-high`);
+      const bLow = document.getElementById(`btn-mode-low`);
+      const bMan = document.getElementById(`btn-mode-manual`);
+      if (bHigh) bHigh.className = `btn` + (mode === `high` ? ` active-mode` : ``);
+      if (bLow) bLow.className = `btn` + (mode === `low` ? ` active-mode` : ``);
+      if (bMan) bMan.className = `btn` + (mode === `manual` ? ` active-mode` : ``);
+
+      const autoBox = document.getElementById(`auto-playback-box`);
+      const manBox = document.getElementById(`manual-step-box`);
+      if (autoBox) autoBox.hidden = mode === `manual`;
+      if (manBox) manBox.hidden = mode !== `manual`;
+
+      updateTelemetryUI();
+    }
+
+    function triggerStartOrResume() {
+      if (simState.pausedBySensor) {
+        // Tr60 moves Q22 to Q23; the following clock restores the initial marking.
+        setProfile(`low`);
+        simState.lastTransition = `Tr60`;
+        simState.terminationNote = `I = 1 in Q22: Tr60 leads to Q23 (finalize), then the next clock restores the initial marking Q0 with Low selected. The previous route does not resume.`;
+        updateTelemetryUI();
+        return;
+      }
+      if (!simState.presenceS) {
+        updateTelemetryUI();
+        return;
+      }
+      if (simState.running) {
+        // Tr58 is normal stop while S remains asserted.
+        setProfile(`low`);
+        simState.lastTransition = `Tr58`;
+        simState.terminationNote = `I = 1 with S = 1 while active: Tr58 leads from Q21 to Q23 (normal stop), then the initial marking Q0 with Low selected is restored.`;
+        updateTelemetryUI();
+        return;
+      }
+      if (!simState.running) {
+        simState.running = true;
+        simState.routeComplete = false;
+        simState.terminationNote = ``;
+        if (simState.profile === `manual`) {
+          // In manual mode Tr57 enables exercise; V+ then fires Tr0 from Q0.
+          simState.currentPlace = `Q0`;
+          simState.lastTransition = `Tr57`;
+        } else {
+          simState.routeStepIdx = 1;
+          simState.currentPlace = ROUTES[simState.profile].steps[1].place;
+          simState.tickProgress = 0;
+          simState.lastTransition = `Tr0`;
+        }
+        updateTelemetryUI();
+      }
+    }
+
+    function togglePresenceSensor() {
+      simState.presenceS = !simState.presenceS;
+      if (!simState.presenceS) {
+        stopAutoTimer();
+        if (simState.running) {
+          simState.pausedBySensor = true;
+          simState.running = false;
+          simState.routeComplete = false;
+          simState.lastTransition = `Tr59`;
+          simState.terminationNote = ``;
+        }
+      }
+      updateTelemetryUI();
+    }
+
+    function resetController() {
+      setProfile(`low`);
+      simState.terminationNote = `Reset restores Q0, Auto mode, Low intensity and the idle exercise-control place.`;
+      updateTelemetryUI();
+    }
+
+    function stepAutoTransition() {
+      if (simState.profile === `manual`) return;
+      if (!simState.presenceS || simState.pausedBySensor || simState.routeComplete) {
+        updateTelemetryUI();
+        return;
+      }
+      if (!simState.running) {
+        triggerStartOrResume();
+        return;
+      }
+      const route = ROUTES[simState.profile];
+      const currentStep = route.steps[simState.routeStepIdx];
+      simState.lastTransition = currentStep.trans;
+      simState.tickProgress = 0;
+
+      if (simState.routeStepIdx + 1 < route.steps.length) {
+        simState.routeStepIdx += 1;
+        simState.currentPlace = route.steps[simState.routeStepIdx].place;
+      } else {
+        // Route returns to Q0; Q21 remains active until a separate stop.
+        simState.routeStepIdx = 0;
+        simState.currentPlace = `Q0`;
+        simState.running = true;
+        simState.routeComplete = true;
+        stopAutoTimer();
+      }
+      updateTelemetryUI();
+    }
+
+    function toggleAutoPlay() {
+      if (simState.profile === `manual`) return;
+      if (simState.autoPlaying) {
+        stopAutoTimer();
+        updateTelemetryUI();
+        return;
+      }
+      if (!simState.presenceS || simState.pausedBySensor || simState.routeComplete) {
+        updateTelemetryUI();
+        return;
+      }
+      if (!simState.running) {
+        triggerStartOrResume();
+      }
+      simState.autoPlaying = true;
+      simState.timerHandle = setInterval(function() {
+        if (!simState.presenceS || simState.pausedBySensor || !simState.running) {
+          stopAutoTimer();
+          updateTelemetryUI();
+          return;
+        }
+        const route = ROUTES[simState.profile];
+        const step = route.steps[simState.routeStepIdx];
+        if (!step || step.ticks === 0) {
+          stepAutoTransition();
+          return;
+        }
+        simState.tickProgress += 1;
+        if (simState.tickProgress >= step.ticks) {
+          stepAutoTransition();
+        } else {
+          updateTelemetryUI();
+        }
+      }, 220);
+      updateTelemetryUI();
+    }
+
+    function manualStep(dir) {
+      if (simState.profile !== `manual`) setProfile(`manual`);
+      if (!simState.presenceS || simState.pausedBySensor || !simState.running) {
+        updateTelemetryUI();
+        return;
+      }
+      const cur = getPlaceObj(simState.currentPlace);
+      let nc = cur.c;
+      let np = cur.p;
+      if (dir === `V+` && cur.c < 3) nc += 1;
+      if (dir === `V-` && cur.c > 0) nc -= 1;
+      if (dir === `P+` && cur.p < 3) np += 1;
+      if (dir === `P-` && cur.p > 0) np -= 1;
+      if (nc === cur.c && np === cur.p) return;
+
+      const targetId = `Q` + (np * 4 + nc);
+      const match = TRANSITIONS.find(function(t) {
+        return t.from === cur.id && t.to === targetId && (t.cat === `manual` || t.rtl === `Tr0`);
+      });
+      simState.currentPlace = targetId;
+      if (match) simState.lastTransition = match.rtl;
+      updateTelemetryUI();
+    }
+
+    function inspectPlace(placeId) {
+      const pl = getPlaceObj(placeId);
+      const eqEl = document.getElementById(`last-equation`);
+      const desc = document.getElementById(`state-description`);
+      if (desc) {
+        desc.textContent = `Inspected ` + pl.id + ` (C1:C0 = ` + pl.cBits + `, P1:P0 = ` + pl.pBits + `): ` + pl.label + ` — ` + pl.timer + `.`;
+      }
+      // Inspection changes the explanation only; it cannot fire a transition.
+    }
+
+    function inspectTransition(rtlName) {
+      const tObj = getTransitionByRtl(rtlName);
+      const eqEl = document.getElementById(`last-equation`);
+      if (tObj && eqEl) {
+        eqEl.textContent = tObj.eq + ` [` + tObj.from + ` → ` + tObj.to + `]`;
+      }
+    }
+
+    function inspectManualPair(rtlPlus, rtlMinus) {
+      const tPlus = getTransitionByRtl(rtlPlus);
+      const tMinus = getTransitionByRtl(rtlMinus);
+      const eqEl = document.getElementById(`last-equation`);
+      if (tPlus && tMinus && eqEl) {
+        eqEl.textContent = tPlus.eq + ` [` + tPlus.from + `→` + tPlus.to + `]  |  ` + tMinus.eq + ` [` + tMinus.from + `→` + tMinus.to + `]`;
+      }
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, `&amp;`).replace(/</g, `&lt;`).replace(/>/g, `&gt;`).replace(/"/g, `&quot;`);
+    }
+
+    function setTableFilter(cat) {
+      simState.tableFilter = cat;
+      [`all`, `auto`, `manual`, `control`].forEach(function(k) {
+        const btn = document.getElementById(`flt-` + k);
+        if (btn) btn.className = `btn` + (k === cat ? ` active-mode` : ``);
+      });
+      renderTransitionTable();
+    }
+
+    function renderTransitionTable() {
+      const tbody = document.getElementById(`transition-table-body`);
+      const searchInput = document.getElementById(`trans-search`);
+      if (!tbody) return;
+      const q = searchInput ? searchInput.value.trim().toLowerCase() : ``;
+
+      const filtered = TRANSITIONS.filter(function(t) {
+        if (simState.tableFilter !== `all` && t.cat !== simState.tableFilter) return false;
+        if (!q) return true;
+        return (t.id + ` ` + t.rtl + ` ` + t.catLabel + ` ` + t.from + ` ` + t.to + ` ` + t.eq).toLowerCase().indexOf(q) !== -1;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="color:var(--on-surface-variant);">No transitions match "` + escapeHtml(q) + `". Clear the search field or choose All (61).</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(function(t) {
+        return `
+          <tr>
+            <td class="mono">${t.id} / ${t.rtl}</td>
+            <td>${t.catLabel}</td>
+            <td class="mono">${t.from} → ${t.to}</td>
+            <td class="eq">${t.eq}</td>
+          </tr>
+        `;
+      }).join(``);
+    }
+
+    function renderPlacesTable() {
+      const tbody = document.getElementById(`places-table-body`);
+      if (!tbody) return;
+      const all = PLACES.map(function(p) {
+        return { id: p.id, cBits: p.cBits, pBits: p.pBits, label: p.label, timer: p.timer };
+      }).concat(SUBNET_PLACES);
+
+      tbody.innerHTML = all.map(function(p) {
+        return `
+          <tr>
+            <td class="mono">${p.id}</td>
+            <td class="mono">${p.cBits}</td>
+            <td class="mono">${p.pBits}</td>
+            <td><strong>${p.label}</strong> <span style="color:var(--on-surface-variant);">(${p.timer})</span></td>
+          </tr>
+        `;
+      }).join(``);
+    }
+
+    // Boot
+    initPetriSvg();
+    renderTransitionTable();
+    renderPlacesTable();
+    updateTelemetryUI();
+  </script>
+</body>
+</html>
